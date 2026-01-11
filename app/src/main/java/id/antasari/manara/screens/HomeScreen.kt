@@ -9,7 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import com.airbnb.lottie.compose.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -33,7 +33,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -66,6 +65,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.ui.draw.alpha
 
 // --- Data Model ---
 data class PrayerUIModel(
@@ -183,32 +183,80 @@ fun HomeScreen(
                 // QIBLA CARD
                 BentoGridItem(
                     modifier = Modifier.weight(1f).aspectRatio(0.9f),
-                    bgColor = Color(0xFFE0F5C8),
+                    bgColor = Color(0xFFE0F5C8), // Soft Lime Background
                     onClick = onNavigateToQibla
                 ) {
-                    // Decoration: Compass Dial (Canvas)
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(color = ManaraDarkGreen.copy(0.05f), radius = size.width * 0.6f, center = Offset(size.width, 0f))
-                        drawCircle(color = ManaraDarkGreen.copy(0.05f), radius = size.width * 0.4f, center = Offset(size.width, 0f))
-                        drawLine(
-                            color = ManaraDarkGreen.copy(0.1f),
-                            start = Offset(size.width - 20f, 20f),
-                            end = Offset(size.width - 80f, 80f),
-                            strokeWidth = 4f
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // 1. Decoration: Lottie Compass Animation
+                        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.anim_compass)) // Pastikan anim_compass.json ada di res/raw
+                        val progress by animateLottieCompositionAsState(
+                            composition = composition,
+                            iterations = LottieConstants.IterateForever,
+                            speed = 0.5f // Gerakan lambat agar elegan
                         )
-                    }
-                    Column(Modifier.fillMaxSize().padding(20.dp), Arrangement.SpaceBetween) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-                            Icon(Icons.Outlined.Explore, null, tint = ManaraDarkGreen.copy(0.6f), modifier = Modifier.size(24.dp))
-                        }
-                        Column {
-                            Text("Qibla", fontSize = 14.sp, color = ManaraDarkGreen.copy(0.7f), fontWeight = FontWeight.Medium)
-                            Text("292°", fontSize = 32.sp, fontWeight = FontWeight.Black, color = ManaraDarkGreen, letterSpacing = (-1).sp)
-                            Text("Barat Laut", fontSize = 12.sp, color = ManaraDarkGreen.copy(0.6f))
+
+                        LottieAnimation(
+                            composition = composition,
+                            progress = { progress },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd) // Posisi di tengah kanan
+                                .size(160.dp) // Ukuran besar agar menonjol sebagai background
+                                .offset(x = 60.dp) // Geser ke kanan agar hanya terlihat separuh (artistic crop)
+                                .alpha(0.15f) // Transparan halus agar tidak menutupi teks
+                        )
+
+                        // 2. Content
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // Top Right Icon
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Explore,
+                                    contentDescription = null,
+                                    tint = ManaraDarkGreen.copy(0.8f),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            // Bottom Text Info
+                            Column {
+                                Text(
+                                    text = "Arah Kiblat",
+                                    fontSize = 14.sp,
+                                    color = ManaraDarkGreen.copy(0.7f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        text = "294", // Data dummy, nanti bisa disambungkan ke sensor
+                                        fontSize = 36.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = ManaraDarkGreen,
+                                        letterSpacing = (-2).sp,
+                                        lineHeight = 40.sp
+                                    )
+                                    Text(
+                                        text = "°",
+                                        fontSize = 36.sp,
+                                        fontWeight = FontWeight.Light,
+                                        color = ManaraDarkGreen,
+                                        modifier = Modifier.padding(bottom = 4.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Makkah",
+                                    fontSize = 12.sp,
+                                    color = ManaraDarkGreen.copy(0.6f),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
-
                 // DATE CARD
                 BentoGridItem(
                     modifier = Modifier.weight(1f).aspectRatio(0.9f),

@@ -1,6 +1,6 @@
 # Manara - Aplikasi Pendamping Ibadah
 
-![Manara Banner](/Users/akhmadhafidzardianto/Downloads/downloader-safari/logo.svg) <!-- Ganti dengan URL banner Anda -->
+![Manara Banner](https://github.com/user-attachments/assets/d303a4a0-9974-48f0-98cd-0f427d208a89) <!-- Ganti dengan URL banner Anda -->
 
 Manara adalah aplikasi Android modern yang dirancang untuk menjadi pendamping ibadah harian bagi umat Muslim. Dibangun sepenuhnya menggunakan teknologi Android terbaru, aplikasi ini menawarkan pengalaman pengguna yang bersih, cepat, dan fungsional.
 
@@ -18,7 +18,7 @@ Manara adalah aplikasi Android modern yang dirancang untuk menjadi pendamping ib
 
 | Onboarding | Home Screen | Jadwal Sholat | Arah Kiblat |
 | :---: | :---: | :---: | :---: |
-| ![Onboarding](https://user-images.githubusercontent.com/1/2.png) | ![Home Screen](https://user-images.githubusercontent.com/1/2.png) | ![Jadwal Sholat](https://user-images.githubusercontent.com/1/2.png) | ![Arah Kiblat](https://user-images.githubusercontent.com/1/2.png) |
+| ![Onboarding](https://github.com/user-attachments/assets/21ab3640-963d-47c7-b04e-4d2991c834dd) | ![Home Screen](https://github.com/user-attachments/assets/b7fccf15-1467-46ed-9d7a-0405b031a748) | ![Jadwal Sholat](https://github.com/user-attachments/assets/5640c177-f028-4e7c-89f0-de1cca603b58) | ![Arah Kiblat](https://github.com/user-attachments/assets/ba993848-bdea-4c69-a3b7-8e09341e57d7) |
 
 *Ganti URL gambar di atas dengan screenshot aplikasi Anda.*
 
