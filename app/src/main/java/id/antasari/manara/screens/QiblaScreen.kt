@@ -10,7 +10,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -82,7 +81,6 @@ fun QiblaScreen() {
         currentRotation = normalizedTarget
     }
 
-    // FIX 1: Ganti DampingRatioMediumLow -> DampingRatioLowBouncy
     val animatedRotation by animateFloatAsState(
         targetValue = normalizedTarget,
         animationSpec = spring(
@@ -172,8 +170,25 @@ fun QiblaScreen() {
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         // 1. Header
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Qibla Finder", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = ManaraDarkGreen)
+        Column(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Qibla Finder",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ManaraDarkGreen,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                IconButton(
+                    onClick = { refreshLocation() },
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                ) {
+                    Icon(Icons.Default.Refresh, null, tint = ManaraDarkGreen)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -202,7 +217,6 @@ fun QiblaScreen() {
         // 2. Main Compass UI
         Box(contentAlignment = Alignment.Center) {
 
-            // FIX 2: Gunakan AnimatedVisibility biasa (tanpa ColumnScope)
             androidx.compose.animation.AnimatedVisibility(
                 visible = isQiblaFound,
                 enter = fadeIn(),
@@ -308,7 +322,10 @@ fun QiblaScreen() {
         }
 
         // 3. Footer Info
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.padding(bottom = 48.dp), // Pushed up from the bottom
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
                 text = "${qiblaBearing.toInt()}°",
                 fontSize = 64.sp,
@@ -321,13 +338,6 @@ fun QiblaScreen() {
                 fontSize = 14.sp,
                 color = ManaraDarkGreen.copy(0.5f)
             )
-            Spacer(Modifier.height(24.dp))
-            IconButton(
-                onClick = { refreshLocation() },
-                modifier = Modifier.size(48.dp).background(ManaraDarkGreen.copy(0.05f), CircleShape)
-            ) {
-                Icon(Icons.Default.Refresh, null, tint = ManaraDarkGreen)
-            }
         }
     }
 }

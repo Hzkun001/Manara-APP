@@ -546,7 +546,7 @@ fun HeroPrayerCard(prayerName: String, prayerTime: String, countdown: String) {
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
-                alpha = 0.2f
+                alpha = 0.5f
             )
             Box(
                 Modifier.fillMaxSize().background(

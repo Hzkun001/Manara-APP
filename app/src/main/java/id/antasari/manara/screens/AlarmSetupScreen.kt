@@ -1,5 +1,7 @@
 package id.antasari.manara.screens
 
+import android.content.Context
+import android.media.MediaPlayer
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -12,7 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,14 +23,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.antasari.manara.R
 import id.antasari.manara.ui.theme.*
 
 @Composable
@@ -36,6 +39,8 @@ fun AlarmSetupScreen(
     prayerName: String = "Maghrib",
     prayerTime: String = "18:05"
 ) {
+    val context = LocalContext.current
+
     // --- States ---
     var volumeLevel by remember { mutableFloatStateOf(0.8f) }
     var selectedSound by remember { mutableStateOf("Makkah") }
@@ -46,6 +51,66 @@ fun AlarmSetupScreen(
     var isAutoSilent by remember { mutableStateOf(false) }
     var isPlayDoa by remember { mutableStateOf(true) }
     var isPreAlarm by remember { mutableStateOf(false) }
+
+    // --- Audio Logic ---
+    var isPreviewPlaying by remember { mutableStateOf(false) }
+    val mediaPlayer = remember { MediaPlayer() }
+
+    // Fungsi untuk memutar sample suara
+    fun togglePreview() {
+        if (isPreviewPlaying) {
+            if (mediaPlayer.isPlaying) mediaPlayer.stop()
+            mediaPlayer.reset()
+            isPreviewPlaying = false
+        } else {
+            try {
+                mediaPlayer.reset()
+                // Mapping nama suara ke Resource ID
+                // Pastikan file mp3 dengan nama ini ada di res/raw/
+                // Jika belum ada, gunakan R.raw.adzan_audio sebagai fallback
+                val resId = when(selectedSound) {
+                    "Makkah" -> R.raw.adzan_audio // Ganti R.raw.azan_makkah jika ada
+                    "Madinah" -> R.raw.adzan_audio // Ganti R.raw.azan_madinah
+                    "Indo" -> R.raw.adzan_audio    // Ganti R.raw.azan_indo
+                    "Beep" -> R.raw.adzan_audio    // Ganti R.raw.beep_sound
+                    else -> R.raw.adzan_audio
+                }
+
+                val descriptor = context.resources.openRawResourceFd(resId)
+                if (descriptor != null) {
+                    mediaPlayer.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+                    descriptor.close()
+                    mediaPlayer.prepare()
+                    mediaPlayer.setVolume(volumeLevel, volumeLevel) // Set volume awal
+                    mediaPlayer.start()
+                    isPreviewPlaying = true
+
+                    mediaPlayer.setOnCompletionListener {
+                        isPreviewPlaying = false
+                        mediaPlayer.reset()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                isPreviewPlaying = false
+            }
+        }
+    }
+
+    // Update volume real-time saat slider digeser
+    LaunchedEffect(volumeLevel) {
+        if (mediaPlayer.isPlaying) {
+            mediaPlayer.setVolume(volumeLevel, volumeLevel)
+        }
+    }
+
+    // Cleanup saat keluar layar
+    DisposableEffect(Unit) {
+        onDispose {
+            if (mediaPlayer.isPlaying) mediaPlayer.stop()
+            mediaPlayer.release()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -58,7 +123,7 @@ fun AlarmSetupScreen(
                 .fillMaxWidth()
                 .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 28.dp)
         ) {
-            // Back Button (Glass Effect)
+            // Back Button
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
@@ -100,13 +165,12 @@ fun AlarmSetupScreen(
                 .padding(24.dp)
         ) {
 
-            // Master Switch Card
+            // Master Switch
             MasterControlCard(
                 isChecked = isNotifEnabled,
                 onCheckedChange = { isNotifEnabled = it }
             )
 
-            // Animated Settings Section
             AnimatedVisibility(
                 visible = isNotifEnabled,
                 enter = expandVertically() + fadeIn(),
@@ -115,31 +179,52 @@ fun AlarmSetupScreen(
                 Column {
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Audio Section
+                    // --- AUDIO SECTION ---
                     SectionHeader("Audio & Suara")
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA)), // Light Gray
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA)),
                         elevation = CardDefaults.cardElevation(0.dp),
                         modifier = Modifier.fillMaxWidth().border(1.dp, Color.Black.copy(0.05f), RoundedCornerShape(24.dp))
                     ) {
                         Column(Modifier.padding(20.dp)) {
-                            // Sound Selection Row
+                            // Sound Selection
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                SoundOption("Makkah", Icons.Rounded.Mosque, selectedSound == "Makkah") { selectedSound = "Makkah" }
-                                SoundOption("Madinah", Icons.Rounded.Place, selectedSound == "Madinah") { selectedSound = "Madinah" }
-                                SoundOption("Indo", Icons.Rounded.Mic, selectedSound == "Indo") { selectedSound = "Indo" }
-                                SoundOption("Beep", Icons.Rounded.Notifications, selectedSound == "Beep") { selectedSound = "Beep" }
+                                SoundOption("Makkah", Icons.Rounded.Mosque, selectedSound == "Makkah") {
+                                    selectedSound = "Makkah"
+                                    // Reset preview jika ganti suara
+                                    if(isPreviewPlaying) togglePreview()
+                                }
+                                SoundOption("Madinah", Icons.Rounded.Place, selectedSound == "Madinah") {
+                                    selectedSound = "Madinah"
+                                    if(isPreviewPlaying) togglePreview()
+                                }
+                                SoundOption("Indo", Icons.Rounded.Mic, selectedSound == "Indo") {
+                                    selectedSound = "Indo"
+                                    if(isPreviewPlaying) togglePreview()
+                                }
+                                SoundOption("Beep", Icons.Rounded.Notifications, selectedSound == "Beep") {
+                                    selectedSound = "Beep"
+                                    if(isPreviewPlaying) togglePreview()
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(24.dp))
 
-                            // Volume Slider
+                            // Volume & Test Button Row
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.VolumeMute, null, tint = Color.Gray, modifier = Modifier.size(20.dp))
+                                // Volume Icon
+                                Icon(
+                                    if (volumeLevel == 0f) Icons.Rounded.VolumeMute else Icons.Rounded.VolumeDown,
+                                    null,
+                                    tint = Color.Gray,
+                                    modifier = Modifier.size(20.dp)
+                                )
+
+                                // Slider
                                 Slider(
                                     value = volumeLevel,
                                     onValueChange = { volumeLevel = it },
@@ -150,14 +235,36 @@ fun AlarmSetupScreen(
                                         inactiveTrackColor = Color.Gray.copy(0.2f)
                                     )
                                 )
-                                Icon(Icons.Rounded.VolumeUp, null, tint = ManaraDarkGreen, modifier = Modifier.size(20.dp))
+
+                                // Play/Stop Test Button
+                                FilledTonalButton(
+                                    onClick = { togglePreview() },
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = if(isPreviewPlaying) ManaraLime else ManaraDarkGreen.copy(0.1f),
+                                        contentColor = ManaraDarkGreen
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.height(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if(isPreviewPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if(isPreviewPlaying) "Stop" else "Tes",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Smart Features (Grouped List)
+                    // --- SMART FEATURES ---
                     SectionHeader("Fitur Pintar")
                     Card(
                         shape = RoundedCornerShape(24.dp),
@@ -195,7 +302,7 @@ fun AlarmSetupScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Iqamah Countdown
+                    // --- IQAMAH ---
                     SectionHeader("Jeda Iqamah")
                     Text(
                         "Waktu tunggu (countdown) sebelum sholat dimulai.",
@@ -220,7 +327,6 @@ fun AlarmSetupScreen(
                 }
             }
 
-            // Bottom Padding for scrolling
             Spacer(modifier = Modifier.height(60.dp))
         }
     }
@@ -399,5 +505,4 @@ fun IqamahChip(label: String, isSelected: Boolean, onClick: () -> Unit, modifier
     }
 }
 
-// Utility extension
 fun Modifier.scale(scale: Float): Modifier = this.graphicsLayer(scaleX = scale, scaleY = scale)
