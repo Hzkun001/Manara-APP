@@ -1,5 +1,6 @@
 package id.antasari.manara.data
 
+import com.google.gson.annotations.SerializedName
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -8,34 +9,34 @@ import retrofit2.http.Query
 
 // 1. Data Models (Sesuai respon JSON Aladhan)
 data class AladhanResponse(
-    val data: AladhanData
+    @SerializedName("data") val data: AladhanData
 )
 
 data class AladhanData(
-    val timings: Timings,
-    val date: DateInfo
+    @SerializedName("timings") val timings: Timings,
+    @SerializedName("date") val date: DateInfo
 )
 
 data class DateInfo(
-    val hijri: Hijri
+    @SerializedName("hijri") val hijri: Hijri
 )
 
 data class Hijri(
-    val day: String,
-    val month: HijriMonth,
-    val year: String
+    @SerializedName("day") val day: String,
+    @SerializedName("month") val month: HijriMonth,
+    @SerializedName("year") val year: String
 )
 
 data class HijriMonth(
-    val en: String // Nama bulan (e.g. Ramadan)
+    @SerializedName("en") val en: String // Nama bulan (e.g. Ramadan)
 )
 
 data class Timings(
-    val Fajr: String,
-    val Dhuhr: String,
-    val Asr: String,
-    val Maghrib: String,
-    val Isha: String
+    @SerializedName("Fajr") val Fajr: String,
+    @SerializedName("Dhuhr") val Dhuhr: String,
+    @SerializedName("Asr") val Asr: String,
+    @SerializedName("Maghrib") val Maghrib: String,
+    @SerializedName("Isha") val Isha: String
     // Kita abaikan Sunset, Sunrise, Imsak untuk UI utama biar simpel
 )
 
