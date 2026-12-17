@@ -2,6 +2,7 @@ package id.antasari.manara
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -18,7 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,13 +35,14 @@ import id.antasari.manara.screens.ReadingLogScreen
 import id.antasari.manara.screens.SplashScreen // <-- Import SplashScreen yang baru dibuat
 import id.antasari.manara.ui.components.ManaraBackground
 import id.antasari.manara.ui.components.ManaraBottomNav
+import id.antasari.manara.ui.theme.ManaraTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            androidx.compose.material3.MaterialTheme {
+            ManaraTheme {
                 ManaraApp()
             }
         }
@@ -54,11 +56,11 @@ enum class AppState {
 
 @Composable
 fun ManaraApp() {
-    // Awalnya set ke SPLASH
-    var appState by remember { mutableStateOf(AppState.SPLASH) }
+    // Awalnya set ke SPLASH (dipertahankan saat rotasi layar / configuration change)
+    var appState by rememberSaveable { mutableStateOf(AppState.SPLASH) }
 
     // Anggap user belum onboard (nanti bisa diganti logic SharedPreferences/DataStore)
-    var hasOnboarded by remember { mutableStateOf(false) }
+    var hasOnboarded by rememberSaveable { mutableStateOf(false) }
 
     AnimatedContent(
         targetState = appState,
@@ -94,7 +96,12 @@ fun ManaraApp() {
 @Composable
 fun MainLayout() {
     // 0: Home, 1: Qibla, 2: Prayers, 3: Settings/Alarm, 4: ReadingLog
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+
+    // Tangani tombol Back sistem Android saat berada di sub-layar tanpa BottomNav
+    BackHandler(enabled = selectedTab == 3 || selectedTab == 4) {
+        selectedTab = 0
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
