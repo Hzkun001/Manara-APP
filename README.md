@@ -1,64 +1,99 @@
-# Manara - Aplikasi Pendamping Ibadah
+# Manara — Aplikasi Pendamping Ibadah Harian
 
-![Manara Banner](https://github.com/user-attachments/assets/d303a4a0-9974-48f0-98cd-0f427d208a89) <!-- Ganti dengan URL banner Anda -->
+![Manara App Banner](docs/screenshots/banner.png)
 
-Manara adalah aplikasi Android modern yang dirancang untuk menjadi pendamping ibadah harian bagi umat Muslim. Dibangun sepenuhnya menggunakan teknologi Android terbaru, aplikasi ini menawarkan pengalaman pengguna yang bersih, cepat, dan fungsional.
-
-## ✨ Fitur Utama
-
-- **Jadwal Sholat Akurat**: Menampilkan waktu sholat (Subuh, Dzuhur, Ashar, Maghrib, Isya) yang dihitung secara otomatis berdasarkan lokasi pengguna.
-- **Fallback Lokasi Cerdas**: Jika GPS gagal mendapatkan lokasi dalam 2 detik, aplikasi secara otomatis menggunakan lokasi default (Banjarmasin, Indonesia) untuk memastikan data tetap muncul.
-- **Arah Kiblat**: Kompas interaktif untuk menemukan arah Kiblat (Ka'bah) secara presisi dari mana saja.
-- **Kalender Terintegrasi**: Menampilkan kalender Masehi dan Hijriah secara berdampingan, memudahkan pelacakan tanggal-tanggal penting Islam.
-- **Alarm Pengingat Sholat**: Notifikasi yang dapat diaktifkan atau dinonaktifkan untuk setiap waktu sholat.
-- **UI Modern & Intuitif**: Antarmuka yang indah dan mudah digunakan, dibangun sepenuhnya dengan Jetpack Compose.
-- **Onboarding Informatif**: Pengenalan fitur-fitur aplikasi kepada pengguna baru saat pertama kali membuka aplikasi.
-
-## 📸 Screenshot
-
-| Onboarding | Home Screen | Jadwal Sholat | Arah Kiblat |
-| :---: | :---: | :---: | :---: |
-| ![Onboarding](https://github.com/user-attachments/assets/21ab3640-963d-47c7-b04e-4d2991c834dd) | ![Home Screen](https://github.com/user-attachments/assets/b7fccf15-1467-46ed-9d7a-0405b031a748) | ![Jadwal Sholat](https://github.com/user-attachments/assets/5640c177-f028-4e7c-89f0-de1cca603b58) | ![Arah Kiblat](https://github.com/user-attachments/assets/ba993848-bdea-4c69-a3b7-8e09341e57d7) |
-
-*Ganti URL gambar di atas dengan screenshot aplikasi Anda.*
-
-## 🛠️ Teknologi & Arsitektur
-
-Proyek ini dibangun dengan mengadopsi praktik pengembangan Android modern.
-
-- **Bahasa**: [Kotlin](https://kotlinlang.org/)
-- **UI Toolkit**: [Jetpack Compose](https://developer.android.com/jetpack/compose)
-- **Asynchronous**: [Kotlin Coroutines](https://kotlinlang.org/docs/coroutines-overview.html) & [Flow](https://developer.android.com/kotlin/flow)
-- **Networking**: [Retrofit 2](https://square.github.io/retrofit/) & [Gson](https://github.com/google/gson)
-- **Manajemen State**: State Management sederhana menggunakan `remember` dan `mutableStateOf` pada tingkat Composable.
-- **Lokasi**: Fused Location Provider API dari Google Play Services.
-- **API**: Menggunakan [Aladhan Prayer Times API](https://aladhan.com/prayer-times-api) untuk data jadwal sholat.
-
-## 🚀 Instalasi & Setup
-
-Untuk menjalankan proyek ini di lingkungan lokal Anda, ikuti langkah-langkah berikut:
-
-1.  **Clone Repositori**
-    ```bash
-    git clone https://github.com/username/manara-project.git
-    ```
-    *Ganti URL dengan URL repositori GitHub Anda.*
-
-2.  **Buka di Android Studio**
-    - Buka Android Studio (versi terbaru direkomendasikan).
-    - Pilih `File > Open` dan arahkan ke direktori proyek yang telah di-clone.
-
-3.  **Sync Gradle**
-    - Biarkan Android Studio mengunduh semua dependensi yang diperlukan melalui Gradle.
-
-4.  **Jalankan Aplikasi**
-    - Pilih target (Emulator atau perangkat fisik).
-    - Klik tombol `Run` (▶️).
-
-## Lizensi
-
-Proyek ini dilisensikan di bawah Lisensi MIT. Lihat file [LICENSE](LICENSE) untuk detail lebih lanjut.
+**Manara** (`id.antasari.manara`) adalah aplikasi Android berbasis **Kotlin** dan **Jetpack Compose (Material 3)** untuk mendampingi ibadah harian Muslim: menampilkan jadwal sholat lima waktu berbasis lokasi GPS & API Aladhan (Kemenag RI), kompas arah Kiblat berbasis sensor dengan umpan balik getar, kalender Hijriah–Masehi, pratinjau alarm adzan, tasbih digital taktil, serta jurnal mengaji.
 
 ---
 
-Dibuat dengan ❤️ untuk kemudahan beribadah.
+## Cuplikan Tampilan (UI Terbaru)
+
+| Onboarding | Beranda (*Bento Grid*) | Jadwal Sholat & Hijriah |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/onboarding.png" alt="Onboarding Manara" width="250" /> | <img src="docs/screenshots/home.png" alt="Beranda Manara" width="250" /> | <img src="docs/screenshots/prayers.png" alt="Jadwal Sholat Manara" width="250" /> |
+| Pengenalan fitur cepat dengan palet kontras WCAG AA | Hitung mundur *real-time*, kiblat dinamis, & tasbih taktil | Kalender horizontal 15 hari & pengingat per waktu sholat |
+
+| Penunjuk Kiblat | Pengaturan Alarm Adzan | Jurnal Mengaji |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/qibla.png" alt="Penunjuk Kiblat Manara" width="250" /> | <img src="docs/screenshots/alarm.png" alt="Pengaturan Alarm Adzan" width="250" /> | <img src="docs/screenshots/reading-log.png" alt="Jurnal Mengaji Manara" width="250" /> |
+| Fusi Accelerometer + Magnetometer & getar saat `< 3°` | Uji suara adzan (`MediaPlayer`), mode hening, & jeda Iqamah | Pencatatan surah/ayat harian dengan riwayat bacaan |
+
+---
+
+## Jalur Cepat (*Quick Start*)
+
+1. **Clone repositori & masuk ke direktori proyek**
+   ```bash
+   git clone <URL_REPOSITORI_ANDA>
+   cd Manara-APP
+   ```
+2. **Pastikan lokasi Android SDK terdeteksi**  
+   Set environment variable `ANDROID_HOME`, atau buat file `local.properties` di root proyek:
+   ```properties
+   sdk.dir=/path/ke/Android/Sdk
+   ```
+3. **Jalankan unit test & bangun APK Debug**
+   ```bash
+   ./gradlew testDebugUnitTest assembleDebug
+   ```
+   APK hasil build tersedia di `app/build/outputs/apk/debug/app-debug.apk`. Untuk langsung memasang ke perangkat/emulator yang terhubung:
+   ```bash
+   ./gradlew installDebug
+   adb shell am start -n id.antasari.manara/.MainActivity
+   ```
+
+---
+
+## Prasyarat & Spesifikasi Teknis
+
+| Komponen | Versi / Konfigurasi |
+| :--- | :--- |
+| **JDK** | Java 17 atau **Java 21** (direkomendasikan JDK 21; bytecode modul JVM 11) |
+| **Gradle & AGP** | Gradle `8.13` (`./gradlew`) • Android Gradle Plugin `8.13.2` |
+| **Kotlin & UI** | Kotlin `2.0.21` • Jetpack Compose Material 3 (`compose-bom:2024.09.00`) |
+| **Android SDK** | `minSdk = 31` (Android 12) • `compileSdk = 36` • `targetSdk = 36` |
+| **Networking & Lokasi** | Retrofit `2.9.0` + Gson ([Aladhan API](https://aladhan.com/prayer-times-api)) • Play Services Location `21.3.0` |
+| **Animasi & Sensor** | Lottie Compose `6.3.0` • Android `SensorManager` + `MediaPlayer` |
+
+---
+
+## Struktur Proyek
+
+```text
+Manara-APP/
+├── app/
+│   ├── src/main/java/id/antasari/manara/
+│   │   ├── MainActivity.kt               # Single-Activity root state (SPLASH -> ONBOARDING -> MAIN)
+│   │   ├── data/AladhanApi.kt            # Retrofit singleton & model respons JSON Aladhan
+│   │   ├── utils/PrayerLocationUtils.kt  # Fallback lokasi Banjarmasin, format tanggal, & async Geocoder
+│   │   ├── screens/                      # Splash, Onboarding, Home, Prayers, Qibla, AlarmSetup, ReadingLog
+│   │   └── ui/                           # Komponen bersama (Background, BottomNav) & Design System (Color, Type, Theme)
+│   └── src/test/java/id/antasari/manara/ # Unit test kompatibilitas waktu sholat, kiblat, & format ayat
+├── docs/screenshots/                     # Banner & cuplikan layar terbaru (@2x Retina PNG)
+└── gradle/libs.versions.toml             # Katalog versi terpusat (Gradle Version Catalog)
+```
+
+---
+
+## Perintah Penting
+
+| Kebutuhan | Perintah |
+| :--- | :--- |
+| Menjalankan seluruh unit test lokal | `./gradlew testDebugUnitTest` |
+| Membuat APK Debug | `./gradlew assembleDebug` |
+| Memasang APK Debug ke perangkat aktif | `./gradlew installDebug` |
+| Menjalankan pemeriksaan Android Lint | `./gradlew lintDebug` |
+| Membuat APK Release | `./gradlew assembleRelease` |
+| Membersihkan direktori build | `./gradlew clean` |
+
+## Checklist Verifikasi Lokal
+
+- [ ] `java -version` menampilkan JDK 17 atau JDK 21.
+- [ ] `./gradlew testDebugUnitTest` lulus tanpa kegagalan (`BUILD SUCCESSFUL`).
+- [ ] Perangkat fisik memiliki sensor magnetometer jika menguji rotasi kompas di layar **Penunjuk Kiblat** (tanpa izin GPS, aplikasi otomatis menggunakan fallback koordinat Banjarmasin `-3.3167, 114.5900`).
+
+---
+
+## Lisensi
+
+Proyek ini didistribusikan di bawah Lisensi MIT.
