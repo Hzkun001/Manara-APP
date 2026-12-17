@@ -1,15 +1,48 @@
 package id.antasari.manara.screens
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Mosque
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,10 +54,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.antasari.manara.ui.theme.*
-import androidx.compose.material.icons.filled.ArrowForward
+import id.antasari.manara.ui.theme.ManaraBgGradientEnd
+import id.antasari.manara.ui.theme.ManaraBgLight
+import id.antasari.manara.ui.theme.ManaraBorder
+import id.antasari.manara.ui.theme.ManaraDarkGreen
+import id.antasari.manara.ui.theme.ManaraLime
+import id.antasari.manara.ui.theme.ManaraMuted
+import id.antasari.manara.ui.theme.ManaraWhite
+import id.antasari.manara.ui.theme.TextSlate
+import id.antasari.manara.ui.theme.TextTitle
 
-// Data Class untuk konten langkah-langkah
 data class OnboardingStep(
     val id: Int,
     val icon: ImageVector,
@@ -32,19 +71,18 @@ data class OnboardingStep(
     val description: String
 )
 
-// Updated steps to reflect new features
 val steps = listOf(
-    OnboardingStep(0, Icons.Outlined.Mosque, "Selamat Datang di Manara", "Pendamping spiritual Anda untuk waktu sholat, arah kiblat, dan ketenangan."),
-    OnboardingStep(1, Icons.Outlined.Notifications, "Jadwal Sholat & Alarm", "Dapatkan jadwal sholat akurat dilengkapi alarm pengingat agar tidak terlewat."),
-    OnboardingStep(2, Icons.Outlined.Explore, "Arah Kiblat Presisi", "Temukan arah Ka'bah secara instan di mana pun Anda berada."),
-    OnboardingStep(3, Icons.Outlined.DateRange, "Kalender Hijriah", "Lacak tanggal-tanggal penting dalam Islam langsung dari genggaman Anda.")
+    OnboardingStep(0, Icons.Outlined.Mosque, "Selamat Datang di Manara", "Pendamping ibadah harian untuk jadwal sholat, arah kiblat, dan catatan mengaji."),
+    OnboardingStep(1, Icons.Outlined.Notifications, "Jadwal Sholat & Adzan", "Jadwal lima waktu akurat lengkap dengan hitung mundur dan pratinjau suara adzan."),
+    OnboardingStep(2, Icons.Outlined.Explore, "Penunjuk Kiblat Presisi", "Kompas interaktif dengan umpan balik getar saat tepat mengarah ke Ka'bah."),
+    OnboardingStep(3, Icons.Outlined.DateRange, "Kalender & Jurnal Ibadah", "Pantau tanggal Hijriah, dzikir tasbih, dan progres bacaan Al-Qur'an Anda.")
 )
 
 @Composable
 fun OnboardingScreen(onComplete: () -> Unit) {
-    var currentStep by remember { mutableStateOf(0) }
+    var currentStep by rememberSaveable { mutableIntStateOf(0) }
+    val isLastStep = currentStep == steps.lastIndex
 
-    // 1. Background Screen (Gradient)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -54,20 +92,19 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 )
             )
     ) {
-        // Ambient Glow (Lingkaran blur di background)
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(y = (-100).dp)
                 .size(300.dp)
-                .background(ManaraLime.copy(alpha = 0.4f), CircleShape)
-            // Note: Blur di Compose butuh API level tinggi atau library tambahan,
-            // untuk simpelnya kita pakai alpha rendah saja dulu.
+                .background(ManaraLime.copy(alpha = 0.35f), CircleShape)
         )
 
-        Column(modifier = Modifier.fillMaxSize()) {
-
-            // 2. Top Section: Illustration/Icon
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -81,17 +118,16 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                     },
                     label = "IconAnimation"
                 ) { step ->
-                    // Kartu Icon Putih (Rounded Squircle)
                     Box(
                         modifier = Modifier
-                            .size(200.dp)
-                            .shadow(20.dp, RoundedCornerShape(40.dp), spotColor = ManaraDarkGreen.copy(alpha = 0.1f))
-                            .background(ManaraWhite, RoundedCornerShape(40.dp)),
+                            .size(192.dp)
+                            .shadow(16.dp, RoundedCornerShape(36.dp), spotColor = ManaraDarkGreen.copy(alpha = 0.12f))
+                            .background(ManaraWhite, RoundedCornerShape(36.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = steps[step].icon,
-                            contentDescription = null,
+                            contentDescription = steps[step].title,
                             modifier = Modifier.size(64.dp),
                             tint = ManaraDarkGreen
                         )
@@ -99,28 +135,26 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 }
             }
 
-            // 3. Bottom Section: Content & Controls
             Card(
                 colors = CardDefaults.cardColors(containerColor = ManaraWhite),
-                shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                border = BorderStroke(1.dp, ManaraBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(32.dp)
-                        .navigationBarsPadding(), // Agar tidak tertutup gesture bar HP
+                        .padding(horizontal = 28.dp, vertical = 28.dp)
+                        .navigationBarsPadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-
-                    // Progress Indicators (Pills)
                     Row(
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(bottom = 32.dp)
+                        modifier = Modifier.padding(bottom = 28.dp)
                     ) {
                         steps.forEach { step ->
                             val width = if (step.id == currentStep) 24.dp else 8.dp
-                            val color = if (step.id == currentStep) ManaraDarkGreen else Color(0xFFE2E8F0)
+                            val color = if (step.id == currentStep) ManaraDarkGreen else ManaraBorder
 
                             Box(
                                 modifier = Modifier
@@ -133,7 +167,6 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         }
                     }
 
-                    // Text Content with Animation
                     AnimatedContent(
                         targetState = currentStep,
                         label = "TextAnimation"
@@ -141,46 +174,43 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = steps[step].title,
-                                fontSize = 28.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextTitle,
                                 textAlign = TextAlign.Center,
-                                lineHeight = 34.sp
+                                lineHeight = 32.sp
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = steps[step].description,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Normal,
                                 color = TextSlate,
                                 textAlign = TextAlign.Center,
-                                lineHeight = 24.sp
+                                lineHeight = 22.sp
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(40.dp))
+                    Spacer(modifier = Modifier.height(32.dp))
 
-                    // Buttons
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Skip Button
                         TextButton(onClick = onComplete) {
                             Text(
                                 text = "Lewati",
-                                color = Color(0xFF94A3B8),
+                                color = ManaraMuted,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp
                             )
                         }
 
-                        // Next Button (Circle)
                         Button(
                             onClick = {
-                                if (currentStep < steps.size - 1) currentStep++ else onComplete()
+                                if (!isLastStep) currentStep++ else onComplete()
                             },
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(containerColor = ManaraDarkGreen),
@@ -188,8 +218,8 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ArrowForward,
-                                contentDescription = "Next",
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = if (isLastStep) "Mulai gunakan Manara" else "Langkah berikutnya",
                                 tint = Color.White
                             )
                         }
