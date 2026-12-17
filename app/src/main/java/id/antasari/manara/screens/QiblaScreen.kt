@@ -10,6 +10,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -18,15 +19,37 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -44,15 +67,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.airbnb.lottie.compose.*
-import id.antasari.manara.R
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import kotlin.math.*
+import id.antasari.manara.R
+import id.antasari.manara.ui.theme.ManaraBorder
 import id.antasari.manara.ui.theme.ManaraDarkGreen
+import id.antasari.manara.ui.theme.ManaraEmerald
 import id.antasari.manara.ui.theme.ManaraLime
+import id.antasari.manara.ui.theme.ManaraMuted
+import id.antasari.manara.ui.theme.ManaraSoftLime
+import id.antasari.manara.ui.theme.ManaraSurfaceSubtle
+import id.antasari.manara.ui.theme.TabularNumberStyle
+import id.antasari.manara.utils.PrayerLocationUtils
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
-// --- Constants ---
 const val KAABA_LAT = 21.422487
 const val KAABA_LNG = 39.826206
 
@@ -61,19 +98,23 @@ fun QiblaScreen() {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
-    // --- State ---
-    var qiblaBearing by remember { mutableFloatStateOf(0f) }
+    var qiblaBearing by remember {
+        mutableFloatStateOf(
+            calculateQibla(PrayerLocationUtils.DEFAULT_LAT, PrayerLocationUtils.DEFAULT_LON).toFloat()
+        )
+    }
     var currentAzimuth by remember { mutableFloatStateOf(0f) }
-    var locationInfo by remember { mutableStateOf("Mencari Lokasi...") }
+    var locationInfo by remember { mutableStateOf("Menentukan lokasi...") }
     var hasLocationPermission by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+        )
     }
 
-    // --- Animation Logic (Shortest Path) ---
     val targetRotation = qiblaBearing - currentAzimuth
     var currentRotation by remember { mutableFloatStateOf(0f) }
 
-    // Normalisasi rotasi agar animasi halus (tidak mutar balik jauh)
     val diff = (targetRotation - currentRotation + 180) % 360 - 180
     val normalizedTarget = currentRotation + diff
 
@@ -90,47 +131,62 @@ fun QiblaScreen() {
         label = "NeedleAnimation"
     )
 
-    // --- Qibla Detection Logic ---
     val angleDiff = abs(targetRotation % 360)
     val normalizedDiff = if (angleDiff > 180) 360 - angleDiff else angleDiff
     val isQiblaFound = normalizedDiff < 3.0 && qiblaBearing != 0f
 
-    // Trigger Haptic
     LaunchedEffect(isQiblaFound) {
         if (isQiblaFound) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
-    // --- Lottie ---
     val lottieComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.anim_qibla_success))
-    val lottieProgress by animateLottieCompositionAsState(composition = lottieComposition, iterations = LottieConstants.IterateForever)
+    val lottieProgress by animateLottieCompositionAsState(
+        composition = lottieComposition,
+        iterations = LottieConstants.IterateForever
+    )
 
-    // --- Location Services ---
     val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        hasLocationPermission = it.containsValue(true)
-    }
 
     @SuppressLint("MissingPermission")
     fun refreshLocation() {
         if (hasLocationPermission) {
+            locationInfo = "Memperbarui GPS..."
             fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
                 .addOnSuccessListener { loc ->
-                    loc?.let {
-                        qiblaBearing = calculateQibla(it.latitude, it.longitude).toFloat()
-                        locationInfo = "Lokasi Akurat"
+                    if (loc != null) {
+                        qiblaBearing = calculateQibla(loc.latitude, loc.longitude).toFloat()
+                        locationInfo = "Lokasi GPS akurat"
+                    } else {
+                        locationInfo = "Banjarmasin (lokasi default)"
                     }
                 }
+                .addOnFailureListener {
+                    locationInfo = "Banjarmasin (lokasi default)"
+                }
+        } else {
+            locationInfo = "Banjarmasin (izin lokasi belum aktif)"
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasLocationPermission) permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        else refreshLocation()
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        hasLocationPermission = result.containsValue(true)
+        refreshLocation()
     }
 
-    // --- Sensor Logic ---
+    LaunchedEffect(Unit) {
+        if (!hasLocationPermission) {
+            permissionLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+        } else {
+            refreshLocation()
+        }
+    }
+
     DisposableEffect(Unit) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -143,19 +199,25 @@ fun QiblaScreen() {
 
             override fun onSensorChanged(event: SensorEvent?) {
                 if (event == null) return
-                if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) gravity = lowPass(event.values.clone(), gravity, alpha)
-                if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) geomagnetic = lowPass(event.values.clone(), geomagnetic, alpha)
+                if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                    gravity = lowPass(event.values.clone(), gravity, alpha)
+                }
+                if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+                    geomagnetic = lowPass(event.values.clone(), geomagnetic, alpha)
+                }
 
                 if (gravity != null && geomagnetic != null) {
-                    val R = FloatArray(9); val I = FloatArray(9)
-                    if (SensorManager.getRotationMatrix(R, I, gravity, geomagnetic)) {
+                    val r = FloatArray(9)
+                    val i = FloatArray(9)
+                    if (SensorManager.getRotationMatrix(r, i, gravity, geomagnetic)) {
                         val orientation = FloatArray(3)
-                        SensorManager.getOrientation(R, orientation)
+                        SensorManager.getOrientation(r, orientation)
                         val azimuth = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360) % 360
                         currentAzimuth = azimuth
                     }
                 }
             }
+
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
         sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
@@ -163,20 +225,22 @@ fun QiblaScreen() {
         onDispose { sensorManager.unregisterListener(listener) }
     }
 
-    // --- UI Layout ---
     Column(
-        modifier = Modifier.fillMaxSize().padding(top = 48.dp, bottom = 32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = 16.dp, bottom = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // 1. Header
         Column(
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Qibla Finder",
+                    text = "Penunjuk Kiblat",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     color = ManaraDarkGreen,
@@ -186,37 +250,41 @@ fun QiblaScreen() {
                     onClick = { refreshLocation() },
                     modifier = Modifier.align(Alignment.CenterEnd)
                 ) {
-                    Icon(Icons.Default.Refresh, null, tint = ManaraDarkGreen)
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Perbarui lokasi GPS",
+                        tint = ManaraDarkGreen
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (isQiblaFound) ManaraLime else ManaraDarkGreen.copy(0.05f),
+                color = if (isQiblaFound) ManaraSoftLime else ManaraSurfaceSubtle,
+                border = androidx.compose.foundation.BorderStroke(1.dp, ManaraBorder)
             ) {
                 Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Default.LocationOn, null,
-                        tint = if (isQiblaFound) ManaraDarkGreen else ManaraDarkGreen.copy(0.6f),
+                        Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = if (isQiblaFound) ManaraEmerald else ManaraMuted,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (isQiblaFound) "Arah Kiblat Sempurna" else locationInfo,
+                        text = if (isQiblaFound) "Tepat mengarah ke Kiblat" else locationInfo,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isQiblaFound) ManaraDarkGreen else ManaraDarkGreen.copy(0.6f)
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isQiblaFound) ManaraDarkGreen else ManaraMuted
                     )
                 }
             }
         }
 
-        // 2. Main Compass UI
         Box(contentAlignment = Alignment.Center) {
-
             androidx.compose.animation.AnimatedVisibility(
                 visible = isQiblaFound,
                 enter = fadeIn(),
@@ -224,21 +292,20 @@ fun QiblaScreen() {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(320.dp)
-                        .shadow(elevation = 40.dp, spotColor = ManaraLime, shape = CircleShape)
-                        .background(ManaraLime.copy(0.1f), CircleShape)
+                        .size(316.dp)
+                        .shadow(elevation = 36.dp, spotColor = ManaraLime, shape = CircleShape)
+                        .background(ManaraLime.copy(0.16f), CircleShape)
                 )
             }
 
-            // Compass Background
             Box(
                 modifier = Modifier
-                    .size(300.dp)
+                    .size(296.dp)
                     .background(
-                        brush = Brush.radialGradient(colors = listOf(Color.White, Color(0xFFF8F9FA))),
+                        brush = Brush.radialGradient(colors = listOf(Color.White, ManaraSurfaceSubtle)),
                         shape = CircleShape
                     )
-                    .border(1.dp, Color.Gray.copy(0.1f), CircleShape)
+                    .border(1.dp, ManaraBorder, CircleShape)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val radius = size.minDimension / 2
@@ -247,7 +314,7 @@ fun QiblaScreen() {
                         val angleRad = Math.toRadians(i.toDouble() - 90)
                         val isCardinal = i % 90 == 0
                         val lineLength = if (isCardinal) 20.dp.toPx() else 10.dp.toPx()
-                        val color = if (isCardinal) ManaraDarkGreen.copy(0.3f) else Color.Gray.copy(0.2f)
+                        val color = if (isCardinal) ManaraDarkGreen.copy(0.35f) else ManaraMuted.copy(0.22f)
                         val strokeWidth = if (isCardinal) 3.dp.toPx() else 1.dp.toPx()
 
                         val startX = center.x + (radius - lineLength) * cos(angleRad).toFloat()
@@ -255,19 +322,23 @@ fun QiblaScreen() {
                         val endX = center.x + radius * cos(angleRad).toFloat()
                         val endY = center.y + radius * sin(angleRad).toFloat()
 
-                        drawLine(color = color, start = Offset(startX, startY), end = Offset(endX, endY), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+                        drawLine(
+                            color = color,
+                            start = Offset(startX, startY),
+                            end = Offset(endX, endY),
+                            strokeWidth = strokeWidth,
+                            cap = StrokeCap.Round
+                        )
                     }
                 }
             }
 
-            // ROTATING NEEDLE CONTAINER
             Box(
                 modifier = Modifier
-                    .size(300.dp)
+                    .size(296.dp)
                     .rotate(animatedRotation),
                 contentAlignment = Alignment.Center
             ) {
-                // Arah Kiblat Arrow
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2, size.height / 2)
                     val topPoint = Offset(center.x, 30.dp.toPx())
@@ -282,24 +353,28 @@ fun QiblaScreen() {
                         close()
                     }
 
-                    drawPath(path = path, color = if(isQiblaFound) ManaraLime else ManaraDarkGreen)
-                    drawPath(path = path, color = if(isQiblaFound) ManaraLime.copy(0.4f) else ManaraDarkGreen.copy(0.2f), style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(path = path, color = if (isQiblaFound) ManaraEmerald else ManaraDarkGreen)
+                    drawPath(
+                        path = path,
+                        color = if (isQiblaFound) ManaraLime.copy(0.55f) else ManaraDarkGreen.copy(0.18f),
+                        style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                    )
                 }
 
-                // Kaaba Icon
                 Box(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp)
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 60.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Explore,
-                        contentDescription = "Kaaba",
-                        tint = if (isQiblaFound) ManaraLime else ManaraDarkGreen.copy(0.5f),
-                        modifier = Modifier.size(32.dp)
+                        contentDescription = "Arah Ka'bah",
+                        tint = if (isQiblaFound) ManaraEmerald else ManaraMuted,
+                        modifier = Modifier.size(30.dp)
                     )
                 }
             }
 
-            // Pivot
             Box(
                 modifier = Modifier
                     .size(16.dp)
@@ -307,7 +382,6 @@ fun QiblaScreen() {
                     .border(2.dp, Color.White, CircleShape)
             )
 
-            // Success Animation
             androidx.compose.animation.AnimatedVisibility(
                 visible = isQiblaFound,
                 enter = fadeIn(),
@@ -321,35 +395,38 @@ fun QiblaScreen() {
             }
         }
 
-        // 3. Footer Info
         Column(
-            modifier = Modifier.padding(bottom = 48.dp), // Pushed up from the bottom
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "${qiblaBearing.toInt()}°",
-                fontSize = 64.sp,
+                text = "${qiblaBearing.roundToInt()}°",
+                style = TabularNumberStyle,
+                fontSize = 56.sp,
                 fontWeight = FontWeight.Light,
                 color = ManaraDarkGreen,
-                letterSpacing = (-2).sp
+                letterSpacing = (-1.5).sp
             )
             Text(
-                text = "Derajat Kiblat",
-                fontSize = 14.sp,
-                color = ManaraDarkGreen.copy(0.5f)
+                text = "Sudut Kiblat dari Utara",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = ManaraMuted
             )
         }
     }
 }
 
-// --- Utils ---
 fun calculateQibla(lat: Double, lng: Double): Double {
-    val phi1 = Math.toRadians(lat); val phi2 = Math.toRadians(KAABA_LAT)
+    val phi1 = Math.toRadians(lat)
+    val phi2 = Math.toRadians(KAABA_LAT)
     val dL = Math.toRadians(KAABA_LNG - lng)
     val y = sin(dL) * cos(phi2)
     val x = cos(phi1) * sin(phi2) - sin(phi1) * cos(phi2) * cos(dL)
     return (Math.toDegrees(atan2(y, x)) + 360) % 360
 }
+
+fun calculateQiblaDegrees(lat: Double, lng: Double): Int =
+    calculateQibla(lat, lng).roundToInt()
 
 fun lowPass(input: FloatArray, output: FloatArray?, alpha: Float): FloatArray {
     if (output == null) return input

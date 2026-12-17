@@ -1,45 +1,81 @@
 package id.antasari.manara.screens
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Geocoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import com.airbnb.lottie.compose.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Mosque
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,16 +83,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.google.android.gms.location.LocationServices
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import id.antasari.manara.R
 import id.antasari.manara.data.RetrofitClient
 import id.antasari.manara.data.Timings
-import id.antasari.manara.ui.theme.*
+import id.antasari.manara.ui.theme.ManaraBorder
+import id.antasari.manara.ui.theme.ManaraDarkGreen
+import id.antasari.manara.ui.theme.ManaraEmerald
+import id.antasari.manara.ui.theme.ManaraLime
+import id.antasari.manara.ui.theme.ManaraMuted
+import id.antasari.manara.ui.theme.ManaraSoftLime
+import id.antasari.manara.ui.theme.ManaraSurfaceSubtle
+import id.antasari.manara.ui.theme.ManaraWhite
+import id.antasari.manara.ui.theme.TabularNumberStyle
+import id.antasari.manara.utils.PrayerLocationUtils
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -65,9 +110,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
-import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-// --- Data Model ---
 data class PrayerUIModel(
     val name: String,
     val time: String,
@@ -83,165 +132,241 @@ fun HomeScreen(
     onNavigateToReadingLog: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
 
-    // --- STATE ---
-    var locationName by remember { mutableStateOf("Banjarmasin, Indonesia") }
-    var hijriDateStr by remember { mutableStateOf("Loading...") }
-    var hijriYearStr by remember { mutableStateOf("") }
+    var locationName by remember { mutableStateOf(PrayerLocationUtils.DEFAULT_CITY_COUNTRY) }
+    var hijriDateStr by remember { mutableStateOf("...") }
+    var hijriYearStr by remember { mutableStateOf("Memuat kalender...") }
     var prayerList by remember { mutableStateOf<List<PrayerUIModel>>(emptyList()) }
     var nextPrayer by remember { mutableStateOf<PrayerUIModel?>(null) }
     var countdownText by remember { mutableStateOf("--:--:--") }
+    var qiblaDegrees by remember {
+        mutableIntStateOf(
+            calculateQiblaDegrees(PrayerLocationUtils.DEFAULT_LAT, PrayerLocationUtils.DEFAULT_LON)
+        )
+    }
     var isLoading by remember { mutableStateOf(true) }
     var isError by remember { mutableStateOf(false) }
-    var tasbihCount by remember { mutableIntStateOf(0) }
+    var retryTrigger by remember { mutableIntStateOf(0) }
+    var tasbihCount by rememberSaveable { mutableIntStateOf(0) }
 
-    // --- LOCATION & PERMISSION ---
     var hasLocationPermission by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+        )
     }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
         hasLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
     }
 
-    LaunchedEffect(hasLocationPermission) {
-        if (!hasLocationPermission) permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    LaunchedEffect(hasLocationPermission, retryTrigger) {
+        isLoading = true
+        isError = false
+        if (!hasLocationPermission && retryTrigger == 0) {
+            permissionLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+        }
 
-        scope.launch(Dispatchers.IO) {
-            val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-            var lat = -3.3167; var lon = 114.5900; var useDefaultCity = false
+        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+        var lat = PrayerLocationUtils.DEFAULT_LAT
+        var lon = PrayerLocationUtils.DEFAULT_LON
+        var useDefaultCity = false
 
-            if (hasLocationPermission) {
-                val loc = withTimeoutOrNull(2000L) { try { fusedLocationClient.lastLocation.result } catch (e: Exception) { null } }
-                if (loc != null) { lat = loc.latitude; lon = loc.longitude } else useDefaultCity = true
-            } else useDefaultCity = true
-
-            val cityName = getCityNameSafe(context, lat, lon)
-
-            try {
-                val resp = if (useDefaultCity) RetrofitClient.api.getTimingsByCity("Banjarmasin", "Indonesia", 2)
-                else RetrofitClient.api.getTimings(LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy")), lat, lon)
-
-                val timings = resp.data.timings
-                val hijri = resp.data.date.hijri
-                val prayers = processPrayerTimes(timings)
-
-                withContext(Dispatchers.Main) {
-                    locationName = cityName
-                    hijriDateStr = hijri.day
-                    hijriYearStr = "${hijri.month.en} ${hijri.year}H"
-                    prayerList = prayers
-                    isLoading = false
-                    isError = false
+        if (hasLocationPermission) {
+            val loc = withContext(Dispatchers.IO) {
+                withTimeoutOrNull(2000L) {
+                    try {
+                        fusedLocationClient.lastLocation.await()
+                    } catch (_: Exception) {
+                        null
+                    }
                 }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { isLoading = false; isError = true; hijriDateStr = "14"; hijriYearStr = "Rajab 1446H" }
             }
+            if (loc != null) {
+                lat = loc.latitude
+                lon = loc.longitude
+            } else {
+                useDefaultCity = true
+            }
+        } else {
+            useDefaultCity = true
+        }
+
+        qiblaDegrees = calculateQiblaDegrees(lat, lon)
+        val cityName = PrayerLocationUtils.resolveLocationLabel(
+            context = context,
+            lat = lat,
+            lon = lon,
+            includeCountry = true,
+            fallback = PrayerLocationUtils.DEFAULT_CITY_COUNTRY
+        )
+
+        try {
+            val resp = withContext(Dispatchers.IO) {
+                if (useDefaultCity) {
+                    RetrofitClient.api.getTimingsByCity(
+                        PrayerLocationUtils.DEFAULT_CITY,
+                        PrayerLocationUtils.DEFAULT_COUNTRY,
+                        2
+                    )
+                } else {
+                    RetrofitClient.api.getTimings(
+                        PrayerLocationUtils.formatAladhanDate(LocalDate.now()),
+                        lat,
+                        lon
+                    )
+                }
+            }
+
+            val timings = resp.data.timings
+            val hijri = resp.data.date.hijri
+            val prayers = processPrayerTimes(timings)
+
+            locationName = cityName
+            hijriDateStr = hijri.day
+            hijriYearStr = "${hijri.month.en} ${hijri.year} H"
+            prayerList = prayers
+            isLoading = false
+            isError = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            isLoading = false
+            isError = true
+            hijriDateStr = "--"
+            hijriYearStr = "Kalender Hijriah"
         }
     }
 
-    LaunchedEffect(prayerList) {
+    LaunchedEffect(prayerList.isNotEmpty()) {
         while (true) {
             if (prayerList.isNotEmpty()) {
                 val now = LocalDateTime.now()
                 val upcoming = prayerList.firstOrNull { it.dateTime.isAfter(now) } ?: prayerList.firstOrNull()
                 if (upcoming != null) {
                     nextPrayer = upcoming
-                    prayerList = prayerList.map { it.copy(isPassed = it.dateTime.isBefore(now), isNext = it.name == upcoming.name) }
+                    val updatedList = prayerList.map {
+                        it.copy(isPassed = it.dateTime.isBefore(now), isNext = it.name == upcoming.name)
+                    }
+                    if (updatedList != prayerList) {
+                        prayerList = updatedList
+                    }
                     var target = upcoming.dateTime
                     if (target.isBefore(now)) target = target.plusDays(1)
                     val dur = Duration.between(now, target)
-                    countdownText = String.format("-%02d:%02d:%02d", dur.toHours(), dur.toMinutes() % 60, dur.seconds % 60)
+                    countdownText = String.format(
+                        Locale.ROOT,
+                        "-%02d:%02d:%02d",
+                        dur.toHours(),
+                        dur.toMinutes() % 60,
+                        dur.seconds % 60
+                    )
                 }
             }
             delay(1000)
         }
     }
 
-    // --- UI CONTENT ---
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-        contentPadding = PaddingValues(top = 58.dp, bottom = 120.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(top = topInset + 16.dp, bottom = bottomInset + 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Header
         item { HeaderSection(locationName, onSettingsClick = onNavigateToSettings) }
 
-        // 2. Hero Card (Jadwal Sholat Utama)
         item {
-            if (isLoading) LoadingBox()
-            else if (isError) ErrorHeroPrayerCard()
-            else HeroPrayerCard(nextPrayer?.name ?: "Subuh", nextPrayer?.time ?: "04:42", countdownText)
+            if (isLoading) {
+                LoadingBox()
+            } else if (isError) {
+                ErrorHeroPrayerCard(onRetry = { retryTrigger++ })
+            } else {
+                HeroPrayerCard(
+                    prayerName = nextPrayer?.name ?: "Subuh",
+                    prayerTime = nextPrayer?.time ?: "04:42",
+                    countdown = countdownText
+                )
+            }
         }
 
-        // 3. Prayer Strip
-        item { if (!isLoading && prayerList.isNotEmpty()) PrayerStripCard(prayerList) }
-
-        // 4. ROW: Qibla & Hijri
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                // QIBLA CARD
+            if (!isLoading && prayerList.isNotEmpty()) {
+                PrayerStripCard(prayerList)
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BentoGridItem(
-                    modifier = Modifier.weight(1f).aspectRatio(0.9f),
-                    bgColor = Color(0xFFE0F5C8), // Soft Lime Background
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(0.92f),
+                    bgColor = ManaraSoftLime,
                     onClick = onNavigateToQibla
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        // 1. Decoration: Lottie Compass Animation
-                        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.anim_compass)) // Pastikan anim_compass.json ada di res/raw
+                        val composition by rememberLottieComposition(
+                            LottieCompositionSpec.RawRes(R.raw.anim_compass)
+                        )
                         val progress by animateLottieCompositionAsState(
                             composition = composition,
                             iterations = LottieConstants.IterateForever,
-                            speed = 0.5f // Gerakan lambat agar elegan
+                            speed = 0.5f
                         )
 
                         LottieAnimation(
                             composition = composition,
                             progress = { progress },
                             modifier = Modifier
-                                .align(Alignment.CenterEnd) // Posisi di tengah kanan
-                                .size(160.dp) // Ukuran besar agar menonjol sebagai background
-                                .offset(x = 60.dp) // Geser ke kanan agar hanya terlihat separuh (artistic crop)
-                                .alpha(0.15f) // Transparan halus agar tidak menutupi teks
+                                .align(Alignment.CenterEnd)
+                                .size(156.dp)
+                                .offset(x = 56.dp)
+                                .alpha(0.16f)
                         )
 
-                        // 2. Content
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(20.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            // Top Right Icon
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
                                 Icon(
                                     imageVector = Icons.Outlined.Explore,
-                                    contentDescription = null,
-                                    tint = ManaraDarkGreen.copy(0.8f),
+                                    contentDescription = "Buka penunjuk Kiblat",
+                                    tint = ManaraDarkGreen,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
 
-                            // Bottom Text Info
                             Column {
                                 Text(
                                     text = "Arah Kiblat",
-                                    fontSize = 14.sp,
-                                    color = ManaraDarkGreen.copy(0.7f),
+                                    fontSize = 13.sp,
+                                    color = ManaraMuted,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(
-                                        text = "294", // Data dummy, nanti bisa disambungkan ke sensor
+                                        text = "$qiblaDegrees",
+                                        style = TabularNumberStyle,
                                         fontSize = 36.sp,
                                         fontWeight = FontWeight.Black,
                                         color = ManaraDarkGreen,
-                                        letterSpacing = (-2).sp,
+                                        letterSpacing = (-1.5).sp,
                                         lineHeight = 40.sp
                                     )
                                     Text(
                                         text = "°",
-                                        fontSize = 36.sp,
+                                        fontSize = 32.sp,
                                         fontWeight = FontWeight.Light,
                                         color = ManaraDarkGreen,
                                         modifier = Modifier.padding(bottom = 4.dp)
@@ -250,81 +375,136 @@ fun HomeScreen(
                                 Text(
                                     text = "Makkah",
                                     fontSize = 12.sp,
-                                    color = ManaraDarkGreen.copy(0.6f),
+                                    color = ManaraEmerald,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
                     }
                 }
-                // DATE CARD
+
                 BentoGridItem(
-                    modifier = Modifier.weight(1f).aspectRatio(0.9f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(0.92f),
                     bgColor = ManaraWhite,
-                    onClick = { }
+                    onClick = null
                 ) {
-                    // Decoration: Crescent Moon (Canvas)
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val path = Path().apply {
                             moveTo(size.width, 0f)
-                            cubicTo(size.width * 0.6f, size.height * 0.1f, size.width * 0.5f, size.height * 0.5f, size.width, size.height * 0.6f)
+                            cubicTo(
+                                size.width * 0.6f,
+                                size.height * 0.1f,
+                                size.width * 0.5f,
+                                size.height * 0.5f,
+                                size.width,
+                                size.height * 0.6f
+                            )
                         }
-                        drawPath(path, color = ManaraLime.copy(0.2f))
+                        drawPath(path, color = ManaraLime.copy(0.28f))
                     }
-                    Column(Modifier.fillMaxSize().padding(20.dp), Arrangement.SpaceBetween) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        Arrangement.SpaceBetween
+                    ) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
-                            Icon(Icons.Outlined.DateRange, null, tint = ManaraDarkGreen.copy(0.5f), modifier = Modifier.size(24.dp))
+                            Icon(
+                                Icons.Outlined.DateRange,
+                                contentDescription = null,
+                                tint = ManaraEmerald,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                         Column {
-                            Text(hijriDateStr, fontSize = 42.sp, fontWeight = FontWeight.Bold, color = ManaraDarkGreen, letterSpacing = (-2).sp)
-                            Text(hijriYearStr, fontSize = 14.sp, color = ManaraDarkGreen.copy(0.7f), fontWeight = FontWeight.Medium)
+                            Text(
+                                text = hijriDateStr,
+                                style = TabularNumberStyle,
+                                fontSize = 40.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ManaraDarkGreen,
+                                letterSpacing = (-1.5).sp
+                            )
+                            Text(
+                                text = hijriYearStr,
+                                fontSize = 13.sp,
+                                color = ManaraMuted,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
             }
         }
 
-        // 5. ROW: Last Read & Tasbih
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                // READING LOG CARD
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BentoGridItem(
-                    modifier = Modifier.weight(1.4f).height(160.dp),
+                    modifier = Modifier
+                        .weight(1.35f)
+                        .heightIn(min = 168.dp),
                     bgColor = ManaraWhite,
                     onClick = onNavigateToReadingLog
                 ) {
-                    // Decoration: Abstract Pages (Canvas)
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(color = Color(0xFFF5F5F5), radius = size.height * 0.6f, center = Offset(size.width, size.height))
+                        drawCircle(
+                            color = ManaraSurfaceSubtle,
+                            radius = size.height * 0.6f,
+                            center = Offset(size.width, size.height)
+                        )
                     }
 
-                    Column(Modifier.padding(20.dp).fillMaxSize(), Arrangement.SpaceBetween) {
+                    Column(
+                        Modifier
+                            .padding(20.dp)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Bookmark, null, tint = ManaraLime, modifier = Modifier.size(20.dp))
+                            Icon(
+                                Icons.Rounded.Bookmark,
+                                contentDescription = null,
+                                tint = ManaraEmerald,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Spacer(Modifier.width(8.dp))
-                            Text("Terakhir Dibaca", fontSize = 12.sp, color = Color.Gray)
+                            Text("Terakhir Dibaca", fontSize = 12.sp, color = ManaraMuted, fontWeight = FontWeight.Medium)
                         }
                         Column {
                             Text("Al-Kahf", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ManaraDarkGreen)
-                            Text("Ayat 10", fontSize = 14.sp, color = Color.Gray)
+                            Text("Ayat 10", fontSize = 14.sp, color = ManaraMuted)
                         }
                         Button(
                             onClick = onNavigateToReadingLog,
                             colors = ButtonDefaults.buttonColors(containerColor = ManaraDarkGreen),
                             shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                            modifier = Modifier.height(36.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 38.dp)
                         ) {
-                            Text("Lanjut", fontSize = 12.sp, color = Color.White)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(12.dp))
+                            Text("Catat & Lanjut", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(14.dp))
                         }
                     }
                 }
 
-                // TASBIH CARD
-                BentoGridItem(modifier = Modifier.weight(1f).height(160.dp), bgColor = ManaraDarkGreen, onClick = { tasbihCount++ }) {
-                    // Decoration: Beads Circle (Canvas)
+                BentoGridItem(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 168.dp),
+                    bgColor = ManaraDarkGreen,
+                    onClick = {
+                        tasbihCount++
+                        val feedback = if (tasbihCount % 33 == 0) {
+                            HapticFeedbackType.LongPress
+                        } else {
+                            HapticFeedbackType.TextHandleMove
+                        }
+                        haptic.performHapticFeedback(feedback)
+                    }
+                ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val centerX = size.width
                         val centerY = size.height
@@ -334,136 +514,223 @@ fun HomeScreen(
                             val angle = (2 * Math.PI / beadsCount) * i
                             val x = centerX + radius * cos(angle).toFloat()
                             val y = centerY + radius * sin(angle).toFloat()
-                            drawCircle(color = ManaraLime.copy(0.1f), radius = 6f, center = Offset(x, y))
+                            drawCircle(color = ManaraLime.copy(0.12f), radius = 6f, center = Offset(x, y))
                         }
                     }
                     Column(
-                        Modifier.padding(16.dp).fillMaxSize(),
+                        Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 136.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(Icons.Rounded.Fingerprint, null, tint = ManaraLime.copy(0.8f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (tasbihCount > 0) Arrangement.SpaceBetween else Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Rounded.Fingerprint,
+                                contentDescription = "Tambah hitungan tasbih",
+                                tint = ManaraLime
+                            )
+                            if (tasbihCount > 0) {
+                                Text(
+                                    text = "Reset",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ManaraLime,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { tasbihCount = 0 }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = "$tasbihCount",
-                            fontSize = 48.sp,
+                            style = TabularNumberStyle,
+                            fontSize = 44.sp,
                             fontWeight = FontWeight.Light,
                             color = ManaraLime,
                             textAlign = TextAlign.Center
                         )
-                        Text("Ketuk", fontSize = 11.sp, color = Color.White.copy(0.5f))
+                        Text("Ketuk dzikir", fontSize = 11.sp, color = Color.White.copy(0.7f))
                     }
                 }
             }
         }
 
-        // 6. Quote Card
         item {
-            BentoGridItem(Modifier.fillMaxWidth(), ManaraWhite, {}) {
-                // Decoration: Watermark
+            BentoGridItem(Modifier.fillMaxWidth(), ManaraWhite, onClick = null) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(color = Color(0xFFFAFAFA), radius = size.height * 0.8f, center = Offset(size.width * 0.9f, size.height * 0.5f))
+                    drawCircle(
+                        color = ManaraSurfaceSubtle,
+                        radius = size.height * 0.8f,
+                        center = Offset(size.width * 0.9f, size.height * 0.5f)
+                    )
                 }
-                Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Hadits Hari Ini", fontSize = 11.sp, color = ManaraLime, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.background(ManaraDarkGreen, RoundedCornerShape(4.dp)).padding(horizontal=8.dp, vertical=4.dp))
+                        Text(
+                            text = "Hadits Hari Ini",
+                            fontSize = 11.sp,
+                            color = ManaraLime,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .background(ManaraDarkGreen, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "\"Barangsiapa yang menempuh jalan untuk menuntut ilmu, Allah akan mudahkan baginya jalan menuju Surga.\"",
+                            text = "\"Barangsiapa yang menempuh jalan untuk menuntut ilmu, Allah akan mudahkan baginya jalan menuju Surga.\"",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
                             color = ManaraDarkGreen,
                             lineHeight = 22.sp
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text("HR. Muslim", fontSize = 12.sp, color = Color.Gray, fontStyle = FontStyle.Italic)
+                        Text("HR. Muslim", fontSize = 12.sp, color = ManaraMuted, fontStyle = FontStyle.Italic)
                     }
                 }
             }
         }
 
-        // 7. Infaq Banner
         item {
-            BentoGridItem(Modifier.fillMaxWidth(), Color(0xFFFFF8E1), {}) {
-                // Decoration: Stripes
+            BentoGridItem(Modifier.fillMaxWidth(), Color(0xFFFFFBEB), onClick = null) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawLine(color = Color(0xFFFFB300).copy(0.1f), start = Offset(size.width-50f, 0f), end = Offset(size.width, 50f), strokeWidth = 20f)
-                    drawLine(color = Color(0xFFFFB300).copy(0.1f), start = Offset(size.width-90f, 0f), end = Offset(size.width, 90f), strokeWidth = 20f)
+                    drawLine(
+                        color = Color(0xFFD97706).copy(0.1f),
+                        start = Offset(size.width - 50f, 0f),
+                        end = Offset(size.width, 50f),
+                        strokeWidth = 20f
+                    )
+                    drawLine(
+                        color = Color(0xFFD97706).copy(0.1f),
+                        start = Offset(size.width - 90f, 0f),
+                        end = Offset(size.width, 90f),
+                        strokeWidth = 20f
+                    )
                 }
                 Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).background(Color(0xFFFFB300), CircleShape), Alignment.Center) {
-                        Icon(Icons.Default.Favorite, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Box(
+                        Modifier
+                            .size(42.dp)
+                            .background(Color(0xFFD97706), CircleShape),
+                        Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Infaq Masjid", fontWeight = FontWeight.Bold, color = Color(0xFF5D4037), fontSize = 16.sp)
-                        Text("Bantu pembangunan menara baru", fontSize = 12.sp, color = Color(0xFF5D4037).copy(0.7f))
+                        Text("Infaq Masjid", fontWeight = FontWeight.Bold, color = Color(0xFF451A03), fontSize = 16.sp)
+                        Text("Bantu pembangunan menara baru", fontSize = 12.sp, color = Color(0xFF78350F))
                     }
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color(0xFF5D4037).copy(0.5f))
                 }
             }
         }
 
-        // 8. Bottom Menu
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SmallMenuItem(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.Mosque,
-                    title = "Masjid\nTerdekat",
+                    title = "Arah\nMasjid",
                     color = ManaraWhite,
-                    onClick = onNavigateToQibla // Navigate to Qibla
+                    onClick = onNavigateToQibla
                 )
                 SmallMenuItem(
                     modifier = Modifier.weight(1f),
                     icon = Icons.AutoMirrored.Filled.MenuBook,
-                    title = "Wawasan\nIslami",
+                    title = "Jurnal\nMengaji",
                     color = ManaraWhite,
-                    onClick = {}
+                    onClick = onNavigateToReadingLog
                 )
             }
         }
     }
 }
 
-// --- HELPER COMPOSABLES ---
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BentoGridItem(modifier: Modifier = Modifier, bgColor: Color, onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(32.dp),
-        colors = CardDefaults.cardColors(containerColor = bgColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = if (bgColor == ManaraWhite) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0)) else null
-    ) {
-        Box(Modifier.fillMaxSize()) { content() }
+fun BentoGridItem(
+    modifier: Modifier = Modifier,
+    bgColor: Color,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(28.dp)
+    val colors = CardDefaults.cardColors(containerColor = bgColor)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val border = if (bgColor == ManaraWhite) BorderStroke(1.dp, ManaraBorder) else null
+
+    if (onClick != null) {
+        Card(
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            border = border
+        ) {
+            Box(Modifier.fillMaxSize(), content = content)
+        }
+    } else {
+        Card(
+            modifier = modifier,
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            border = border
+        ) {
+            Box(Modifier.fillMaxSize(), content = content)
+        }
     }
 }
 
 @Composable
-fun SmallMenuItem(modifier: Modifier = Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, color: Color, onClick: () -> Unit) {
+fun SmallMenuItem(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    title: String,
+    color: Color,
+    onClick: (() -> Unit)? = null
+) {
     BentoGridItem(
-        modifier = modifier.height(100.dp),
+        modifier = modifier.heightIn(min = 96.dp),
         bgColor = color,
         onClick = onClick
     ) {
-        // Decoration: Corner
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(color = ManaraDarkGreen.copy(0.03f), radius = size.height * 0.4f, center = Offset(size.width, 0f))
+            drawCircle(
+                color = ManaraDarkGreen.copy(0.03f),
+                radius = size.height * 0.4f,
+                center = Offset(size.width, 0f)
+            )
         }
         Row(
-            Modifier.fillMaxSize().padding(16.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Start
         ) {
-            Box(Modifier.size(44.dp).background(ManaraLime.copy(0.2f), CircleShape), Alignment.Center) {
-                Icon(icon, null, tint = ManaraDarkGreen)
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .background(ManaraSoftLime, CircleShape),
+                Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = ManaraDarkGreen)
             }
             Spacer(Modifier.width(12.dp))
-            Text(title, fontWeight = FontWeight.Bold, color = ManaraDarkGreen, fontSize = 14.sp, lineHeight = 18.sp)
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                color = ManaraDarkGreen,
+                fontSize = 14.sp,
+                lineHeight = 18.sp
+            )
         }
     }
 }
@@ -471,34 +738,41 @@ fun SmallMenuItem(modifier: Modifier = Modifier, icon: androidx.compose.ui.graph
 @Composable
 fun LoadingBox() {
     Box(
-        Modifier.fillMaxWidth().height(220.dp)
-            .background(ManaraDarkGreen.copy(0.1f), RoundedCornerShape(32.dp)),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 216.dp)
+            .background(ManaraDarkGreen.copy(0.08f), RoundedCornerShape(32.dp)),
         contentAlignment = Alignment.Center
-    ) { CircularProgressIndicator(color = ManaraDarkGreen) }
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = ManaraDarkGreen)
+            Spacer(Modifier.height(12.dp))
+            Text("Memuat jadwal sholat...", fontSize = 13.sp, color = ManaraMuted, fontWeight = FontWeight.Medium)
+        }
+    }
 }
 
-// --- UTILS ---
-fun getCityNameSafe(context: Context, lat: Double, lon: Double): String {
-    return try {
-        val geocoder = Geocoder(context, Locale.getDefault())
-        @Suppress("DEPRECATION")
-        val addresses = geocoder.getFromLocation(lat, lon, 1)
-        if (!addresses.isNullOrEmpty()) {
-            val city = addresses[0].subAdminArea ?: addresses[0].locality ?: "Banjarmasin"
-            val country = addresses[0].countryName ?: "Indonesia"
-            "$city, $country"
-        } else "Banjarmasin, Indonesia"
-    } catch (e: Exception) { "Banjarmasin, Indonesia" }
-}
+fun sanitizePrayerTime(raw: String): String =
+    PrayerLocationUtils.sanitizePrayerTime(raw)
 
 fun processPrayerTimes(timings: Timings): List<PrayerUIModel> {
     val todayDate = LocalDate.now()
     val formatter = DateTimeFormatter.ofPattern("HH:mm")
-    fun create(name: String, timeStr: String) = try {
-        val clean = if(timeStr.length>=5) timeStr.substring(0,5) else timeStr
-        PrayerUIModel(name, clean, LocalDateTime.of(todayDate, LocalTime.parse(clean, formatter)))
-    } catch(e:Exception) { PrayerUIModel(name, timeStr, LocalDateTime.now()) }
-    return listOf(create("Subuh", timings.Fajr), create("Dzuhur", timings.Dhuhr), create("Ashar", timings.Asr), create("Maghrib", timings.Maghrib), create("Isya", timings.Isha))
+    fun create(name: String, timeStr: String): PrayerUIModel {
+        val clean = sanitizePrayerTime(timeStr)
+        return try {
+            PrayerUIModel(name, clean, LocalDateTime.of(todayDate, LocalTime.parse(clean, formatter)))
+        } catch (_: Exception) {
+            PrayerUIModel(name, clean.ifEmpty { timeStr }, LocalDateTime.now())
+        }
+    }
+    return listOf(
+        create("Subuh", timings.Fajr),
+        create("Dzuhur", timings.Dhuhr),
+        create("Ashar", timings.Asr),
+        create("Maghrib", timings.Maghrib),
+        create("Isya", timings.Isha)
+    )
 }
 
 @Composable
@@ -508,12 +782,16 @@ fun HeaderSection(currentLocation: String, onSettingsClick: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(shape = RoundedCornerShape(50), color = ManaraWhite, border = androidx.compose.foundation.BorderStroke(1.dp, Color.Gray.copy(0.1f))) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = ManaraWhite,
+            border = BorderStroke(1.dp, ManaraBorder)
+        ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.LocationOn, null, tint = ManaraDarkGreen, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.LocationOn, contentDescription = null, tint = ManaraEmerald, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(currentLocation, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ManaraDarkGreen)
             }
@@ -521,12 +799,17 @@ fun HeaderSection(currentLocation: String, onSettingsClick: () -> Unit) {
         Surface(
             shape = CircleShape,
             color = ManaraWhite,
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(48.dp),
             onClick = onSettingsClick,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.Gray.copy(0.1f))
+            border = BorderStroke(1.dp, ManaraBorder)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Settings, null, tint = ManaraDarkGreen, modifier = Modifier.size(22.dp))
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = "Pengaturan alarm sholat",
+                    tint = ManaraDarkGreen,
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }
@@ -535,44 +818,80 @@ fun HeaderSection(currentLocation: String, onSettingsClick: () -> Unit) {
 @Composable
 fun HeroPrayerCard(prayerName: String, prayerTime: String, countdown: String) {
     Card(
-        modifier = Modifier.fillMaxWidth().height(220.dp),
-        shape = RoundedCornerShape(36.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 216.dp),
+        shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(containerColor = ManaraDarkGreen)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // IMAGE (Kembali menggunakan R.drawable.hero_bg)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 216.dp)
+        ) {
             Image(
                 painter = painterResource(id = R.drawable.hero_bg),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
-                alpha = 0.5f
+                alpha = 0.45f
             )
             Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, ManaraDarkGreen.copy(alpha = 0.8f)),
-                        startY = 400f
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, ManaraDarkGreen.copy(alpha = 0.85f)),
+                            startY = 320f
+                        )
                     )
-                )
             )
-            Column(Modifier.padding(28.dp).fillMaxSize(), Arrangement.SpaceBetween) {
+            Column(
+                Modifier
+                    .padding(24.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 168.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Surface(color = Color.White.copy(0.15f), shape = RoundedCornerShape(50)) {
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.AccessTime, null, tint = ManaraLime, modifier = Modifier.size(14.dp))
+                    Surface(color = Color.White.copy(0.16f), shape = RoundedCornerShape(50)) {
+                        Row(
+                            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.AccessTime, contentDescription = null, tint = ManaraLime, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Next Prayer", color = ManaraLime, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text("Sholat Berikutnya", color = ManaraLime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, tint = ManaraLime.copy(0.8f))
+                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, tint = ManaraLime.copy(0.85f))
                 }
+                Spacer(Modifier.height(16.dp))
                 Column {
-                    Text(prayerName, fontSize = 42.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = (-1).sp)
+                    Text(
+                        text = prayerName,
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        letterSpacing = (-0.5).sp
+                    )
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(prayerTime, fontSize = 56.sp, fontWeight = FontWeight.Light, color = ManaraLime, letterSpacing = (-2).sp)
-                        Spacer(Modifier.width(16.dp))
-                        Text(countdown, fontSize = 16.sp, color = Color.White.copy(0.8f), modifier = Modifier.padding(bottom = 10.dp))
+                        Text(
+                            text = prayerTime,
+                            style = TabularNumberStyle,
+                            fontSize = 52.sp,
+                            fontWeight = FontWeight.Light,
+                            color = ManaraLime,
+                            letterSpacing = (-1.5).sp
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            text = countdown,
+                            style = TabularNumberStyle,
+                            fontSize = 15.sp,
+                            color = Color.White.copy(0.85f),
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
                     }
                 }
             }
@@ -581,20 +900,42 @@ fun HeroPrayerCard(prayerName: String, prayerTime: String, countdown: String) {
 }
 
 @Composable
-fun ErrorHeroPrayerCard() {
+fun ErrorHeroPrayerCard(onRetry: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().height(220.dp),
-        shape = RoundedCornerShape(36.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 216.dp),
+        shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(containerColor = ManaraDarkGreen)
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 216.dp)
+                .padding(horizontal = 24.dp, vertical = 24.dp)
+        ) {
+            Text("Jadwal belum dapat dimuat", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Periksa koneksi internet Anda lalu coba kembali.",
+                fontSize = 13.sp,
+                color = Color.White.copy(0.8f),
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(16.dp))
+            FilledTonalButton(
+                onClick = onRetry,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = ManaraLime,
+                    contentColor = ManaraDarkGreen
+                ),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Gagal memuat", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Cek Koneksi GPS", fontSize = 14.sp, color = Color.White.copy(0.8f))
+                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Muat Ulang", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
@@ -604,20 +945,43 @@ fun ErrorHeroPrayerCard() {
 fun PrayerStripCard(prayers: List<PrayerUIModel>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = ManaraWhite),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
+        border = BorderStroke(1.dp, ManaraBorder)
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 20.dp),
+            Arrangement.SpaceBetween,
+            Alignment.CenterVertically
+        ) {
             prayers.forEach { p ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(p.name, fontSize = 12.sp, color = if(p.isNext) ManaraDarkGreen else Color(0xFFAAAAAA), fontWeight = FontWeight.Medium)
+                    Text(
+                        text = p.name,
+                        fontSize = 12.sp,
+                        color = if (p.isNext) ManaraDarkGreen else ManaraMuted,
+                        fontWeight = if (p.isNext) FontWeight.Bold else FontWeight.Medium
+                    )
                     Spacer(Modifier.height(8.dp))
-                    if(p.isNext) Box(Modifier.size(6.dp).background(ManaraDarkGreen, CircleShape))
-                    else Box(Modifier.size(6.dp).background(Color(0xFFEEEEEE), CircleShape))
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .background(
+                                if (p.isNext) ManaraEmerald else ManaraBorder,
+                                CircleShape
+                            )
+                    )
                     Spacer(Modifier.height(8.dp))
-                    Text(p.time, fontSize = 14.sp, color = if(p.isNext) ManaraDarkGreen else Color(0xFF888888), fontWeight = FontWeight.Bold)
+                    Text(
+                        text = p.time,
+                        style = TabularNumberStyle,
+                        fontSize = 14.sp,
+                        color = if (p.isNext) ManaraDarkGreen else ManaraMuted,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
